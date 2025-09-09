@@ -58,3 +58,9 @@ This script helps ensure your development files remain visible and searchable in
 This script modifies sensitive keys of the Windows Registry and should be used with caution.  
 Ensure you have a backup or system restore point before proceeding.  
 Use at your own risk — the author is not responsible for any damage or data loss resulting from its use.
+
+## TODO
+
+- [ ] #todo schtasks solution to run once as SYSTEM
+- [ ] #todo Add warning that Group Policy setting will not fix parent folders of .git
+- [ ] #todo Is Rebuild index necessary? I see that it added Start Menu, Users minus AppData...
