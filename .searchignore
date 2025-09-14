@@ -1,5 +1,6 @@
 # Drive letters required, wildcards accepted
 
+# Final backslash indicates a folder
 C:\*\.git\
 D:\*\.git\
 E:\*\.git\
@@ -17,6 +18,5 @@ C:\FileHistory\
 D:\FileHistory\
 E:\FileHistory\
 
-; Valid comment line
-// Another comment line
+; Another valid comment line
 # Empty lines are also ignored
