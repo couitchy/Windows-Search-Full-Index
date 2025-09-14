@@ -11,14 +11,11 @@
 # Backup your registry before running this script.
 
 # Usage:
-# 1. Start from a clean slate, no indexed locations.
+# 1. Start from a clean slate, no indexed locations. Backup your registry now.
 # 2. Edit the provided `.searchignore` file with your wildcard patterns, one per line.
-#    Make sure to include eg. D:\*\.git\ to fix the bug that excludes parent repos.
-# 3. Install PsExec from Sysinternals: https://learn.microsoft.com/en-us/sysinternals/downloads/psexec
-#    choco install psexec
-# 4. In an elevated command prompt:
-#    psexec -i -s powershell.exe -File ".\Windows-Search-Exceptions.ps1"
-# 5. This should add the rules. You may add your indexed locations now.
+#    Make sure to include eg. `D:\*\.git\` to fix the bug that excludes parent repos.
+# 3. In an elevated Powershell prompt run the script ".\Windows-Search-Exceptions.ps1"
+# 4. This should add the rules. You may add your indexed locations now.
 #    Git repos and your other wildcard patterns won't be excluded anymore.
 
 # The script will:
@@ -27,11 +24,31 @@
 # - Add exclusions from the `.searchignore` file
 # - Restart the Windows Search service
 
+# Register script to be run as a scheduled task with SYSTEM permissions
+# Necessary for modifying the protected Registry keys for Windows Search exclusions
 if ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name -ne "NT AUTHORITY\SYSTEM") {
-  Write-Warning "This script must be run as SYSTEM to modify registry permissions.
-  Use PsExec: psexec -i -s powershell.exe -File $($MyInvocation.MyCommand.Path)"
-  exit 1
+  $taskName = ".searchignore Script"
+  $taskDescription = "Sets the registry keys for Windows Search exclusions from a .searchignore file in the script folder"
+
+  Write-Warning "Script needs SYSTEM permissions to modify protected registry keys."
+  Write-Warning "Registering scheduled task to run as SYSTEM..."
+
+  # Set start time in the past so it only runs on demand
+  $startTime = $((Get-Date).AddHours(-4).ToString("HH:mm"))
+  $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -File `"$($MyInvocation.MyCommand.Path)`""
+  $trigger = New-ScheduledTaskTrigger -Once -At $startTime
+  Register-ScheduledTask -TaskName $taskName -Description $taskDescription -Action $action -Trigger $trigger -User "SYSTEM" -Force | Out-Null
+
+  Write-Host "Invoking this script as scheduled task..."
+  Start-ScheduledTask -TaskName $taskName
+
+  Write-Host "Cleaning up scheduled task..."
+  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+
+  exit
 }
+
+# Below will only run as SYSTEM account
 
 function Stop-SearchService {
   Stop-Service WSearch -Force
@@ -84,9 +101,6 @@ function Initialize-DefaultSearch {
 }
 
 function Set-SearchExclusions {
-    param (
-        [String]$Path
-    )
     # This function reads exclusion patterns from a `.searchignore` file
     # and creates corresponding registry entries for each pattern.
 
@@ -111,8 +125,8 @@ function Set-SearchExclusions {
     # Iterate over each pattern (which is one line from the file).
     foreach ($pattern in $patterns) {
         # Skip any empty or whitespace-only lines in the file
-        # Comment with # or ; or // at the begining of the line
-        if ($pattern -match '^\s*(#|;|//)') {
+        # Comment with # or ; at the begining of the line
+        if ($pattern -match '^\s*(#|;|$)') {
             continue
         }
 
@@ -120,7 +134,7 @@ function Set-SearchExclusions {
         $subKeyPath = Join-Path $registryBase $counter
         
         # Construct the URL as requested: "file:///" followed by the pattern from the file.
-        $url = "file:///$volumeLetter$pattern"
+        $url = "file:///$pattern"
 
         # Create the new registry key for the current pattern.
         # Write-Host $subKeyPath $url -ForegroundColor Magenta # DEBUG
@@ -139,8 +153,6 @@ function Set-SearchExclusions {
         $global:counter++
         
         # Update the master ItemCount in the parent registry key.
-        # Write-Host $global:counter -ForegroundColor Magenta
-        # DEBUG
         Set-ItemProperty -Path $registryBase -Name "ItemCount" -Value $global:counter -Force | Out-Null
         
         # Provide feedback to the console that the pattern was processed.
@@ -158,5 +170,5 @@ $global:counter = 0 # Key with last number that exists in Registry, not incremen
 Stop-SearchService
 Reset-Exclusions
 Initialize-DefaultSearch -path "$volumeLetter" -url "file:///$volumeLetter[$guid]\" -isDefault 0
-Set-SearchExclusions -Path "$volumeLetter"
+Set-SearchExclusions
 Start-SearchService
