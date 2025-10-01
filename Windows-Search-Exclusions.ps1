@@ -29,6 +29,16 @@
 # Register script to be run as a scheduled task with SYSTEM permissions
 # Necessary for modifying the protected Registry keys for Windows Search exclusions
 if ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name -ne "NT AUTHORITY\SYSTEM") {
+  # Self-elevate the script if required
+  # Solution from https://stackoverflow.com/a/64576446
+  if (-Not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] 'Administrator')) {
+    if ([int](Get-CimInstance -Class Win32_OperatingSystem | Select-Object -ExpandProperty BuildNumber) -ge 6000) {
+      $CommandLine = "-File `"" + $MyInvocation.MyCommand.Path + "`" " + $MyInvocation.UnboundArguments
+      Start-Process -FilePath PowerShell.exe -Verb Runas -ArgumentList $CommandLine
+      Exit
+    }
+  }
+
   $taskName = ".searchignore Script"
   $taskDescription = "Sets the registry keys for Windows Search exclusions from a .searchignore file in the script folder"
 
@@ -163,14 +173,14 @@ function Set-SearchExclusions {
 
         # The subKeyPath is created by joining the base registry path and the current counter.
         $subKeyPath = Join-Path $registryBase $counter
-        
+
         # Construct the URL as requested: "file:///" followed by the pattern from the file.
         $url = "file:///$pattern"
 
         # Create the new registry key for the current pattern.
         # Write-Host $subKeyPath $url -ForegroundColor Magenta # DEBUG
         New-Item -Path $subKeyPath -Force | Out-Null
-        
+
         # Set all the required registry properties for this key.
         New-ItemProperty -Path $subKeyPath -Name "Container" -PropertyType DWord -Value 0 -Force | Out-Null
         New-ItemProperty -Path $subKeyPath -Name "Default"   -PropertyType DWord -Value 0 -Force | Out-Null
@@ -179,13 +189,13 @@ function Set-SearchExclusions {
         New-ItemProperty -Path $subKeyPath -Name "Policy"    -PropertyType DWord -Value 0 -Force | Out-Null
         New-ItemProperty -Path $subKeyPath -Name "Suppress"  -PropertyType DWord -Value 0 -Force | Out-Null
         New-ItemProperty -Path $subKeyPath -Name "URL"       -PropertyType String -Value $url -Force | Out-Null
-        
+
         # Increment the global counter for the next item.
         $global:counter++
-        
+
         # Update the master ItemCount in the parent registry key.
         Set-ItemProperty -Path $registryBase -Name "ItemCount" -Value $global:counter -Force | Out-Null
-        
+
         # Provide feedback to the console that the pattern was processed.
         Write-Host "Added pattern $counter : $pattern" -ForegroundColor Green
     }
