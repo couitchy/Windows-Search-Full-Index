@@ -53,9 +53,3 @@ This script helps ensure your development files remain visible and searchable in
 This script modifies sensitive keys of the Windows Registry and should be used with caution.  
 Ensure you have a backup or system restore point before proceeding.  
 Use at your own risk — the author is not responsible for any damage or data loss resulting from its use.
-
-## TODO
-
-- [ ] #todo Request elevation
-- [ ] #todo ConfirmImpact High
-- [ ] #todo Is Rebuild index necessary? I see that it added Start Menu, Users minus AppData...
