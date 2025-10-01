@@ -8,17 +8,19 @@
 #######################################################
 
 # Exclusion patterns are defined in `.searchignore` file, see repo.
-# Backup your registry before running this script.
+# Backup your registry before running this script!
 
-# Usage:
+# Usage
+
 # 1. Start from a clean slate, no indexed locations. Backup your registry now.
 # 2. Edit the provided `.searchignore` file with your wildcard patterns, one per line.
 #    Make sure to include eg. `D:\*\.git\` to fix the bug that excludes parent repos.
 # 3. In an elevated Powershell prompt run the script ".\Windows-Search-Exceptions.ps1"
 # 4. This should add the rules. You may add your indexed locations now.
-#    Git repos and your other wildcard patterns won't be excluded anymore.
+#    Git repos won't be excluded anymore, and your other wildcard patterns will work.
 
 # The script will:
+
 # - Stop the Windows Search service
 # - Reset existing exclusions
 # - Add exclusions from the `.searchignore` file
@@ -78,6 +80,35 @@ function Reset-Exclusions {
         Remove-Item -Path $subKey.PSPath -Recurse -Force
     }
     Write-Host "Exclusions reset"
+}
+
+function Edit-Exclusions { # Not used
+    # Get all the numbered subkeys under the base registry path.
+    $subKeys = Get-ChildItem -Path $registryBase -ErrorAction SilentlyContinue
+
+    # Check if there are any subkeys to process.
+    if (-not $subKeys) {
+        Write-Host "No exclusions found to clean"
+        return
+    }
+
+    foreach ($subKey in $subKeys) {
+        # Try to get the 'URL' string value from the current subkey.
+        # -ErrorAction SilentlyContinue prevents errors if the 'URL' value doesn't exist.
+        $urlValue = Get-ItemProperty -Path $subKey.PSPath -Name "URL" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty "URL"
+
+        # The condition to check before removing the item.
+        # We use -notlike with a wildcard (*) to check if the URL value does NOT start with "file:///D:\".
+        # This condition is also true if $urlValue is null (the URL property doesn't exist).
+        if (-not ($urlValue -like "file:///[CD]:\*")) {
+            Write-Host "Removing key: $($subKey)" -ForegroundColor Red
+            Remove-Item -Path $subKey.PSPath -Recurse -Force
+        }
+        else {
+            Write-Host "Skipping $($urlValue)" -ForegroundColor Gray
+        }
+    }
+    Write-Host "Exclusion cleanup complete" -ForegroundColor Green
 }
 
 function Initialize-DefaultSearch {
