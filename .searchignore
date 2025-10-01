@@ -1,0 +1,22 @@
+# Drive letters required, wildcards accepted
+
+# Final backslash indicates a folder
+C:\*\.git\
+D:\*\.git\
+E:\*\.git\
+
+C:\*\node_modules\
+D:\*\node_modules\
+E:\*\node_modules\
+
+C:\*\FileHistory\
+D:\*\FileHistory\
+E:\*\FileHistory\
+
+# Windows Backups can also be in the root of the drive
+C:\FileHistory\
+D:\FileHistory\
+E:\FileHistory\
+
+; Another valid comment line
+# Empty lines are also ignored
